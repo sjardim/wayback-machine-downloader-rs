@@ -139,6 +139,10 @@ cargo llvm-cov --fail-under-lines 80
 
 Integration tests run against a local fake archive built with [wiremock](https://docs.rs/wiremock), so they need no network access.
 
+## Credits
+
+This project is based on [wayback-machine-downloader](https://github.com/hartator/wayback-machine-downloader) by Julian Khaleghy ([@hartator](https://github.com/hartator)) and its contributors. The command line interface, the file layout on disk, the filter syntax and the `--list` output all follow the original Ruby gem, so existing scripts and habits carry over. Many thanks to everyone who built and maintained it.
+
 ## License
 
-MIT. The original Ruby gem is copyright Julian Khaleghy and contributors.
+MIT, like the original. The original Ruby gem is copyright Julian Khaleghy and contributors. See [LICENSE](LICENSE).
