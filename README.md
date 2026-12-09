@@ -6,10 +6,54 @@ This is a Rust port of the [wayback_machine_downloader](https://github.com/harta
 
 ## Installation
 
-You need Rust 1.88 or newer ([rustup.rs](https://rustup.rs)).
+### 1. Install Rust
+
+You need Rust 1.88 or newer. The easiest way to get it is [rustup](https://rustup.rs):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Then make `cargo` available in your shell. If the installer did not edit your profile, add this line to `~/.zshrc` (or `~/.bashrc`) and open a new terminal:
+
+```bash
+. "$HOME/.cargo/env"
+```
+
+Check the version:
+
+```bash
+cargo --version
+```
+
+### 2. Compile
+
+From the repository root:
+
+```bash
+cargo build --release
+```
+
+The binary is written to `target/release/wayback_machine_downloader`. You can run it from there:
+
+```bash
+./target/release/wayback_machine_downloader http://example.com
+```
+
+### 3. Install the command (optional)
+
+To call `wayback_machine_downloader` from any folder, install it into `~/.cargo/bin`:
 
 ```bash
 cargo install --path .
+```
+
+Run the same command again after pulling new changes to update it. To remove it, run `cargo uninstall wayback-machine-downloader`.
+
+You can also skip installing and run straight from the source tree. Everything after `--` is passed to the tool:
+
+```bash
+cargo run --release -- http://example.com --list
 ```
 
 ## Basic usage
