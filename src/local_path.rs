@@ -1,6 +1,6 @@
 //! Maps an archived file to its location inside the backup directory.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::{Error, Result};
 
@@ -35,7 +35,8 @@ pub struct LocalTarget {
 /// Windows to percent-escape characters the filesystem rejects.
 ///
 /// # Errors
-/// Returns [`Error::UnsafePath`] when a segment is `.` or `..`.
+/// Returns [`Error::UnsafePath`] when a segment is `.`, `..`, or would not
+/// stay a single file name on this OS (such as `\` on Windows).
 pub fn local_target(
     root: &Path,
     file_id: &str,
@@ -66,17 +67,35 @@ fn join(root: &Path, segments: &[String]) -> PathBuf {
         .fold(root.to_path_buf(), |path, segment| path.join(segment))
 }
 
-/// Splits `file_id` into non empty segments, rejecting `.` and `..`.
+/// Splits `file_id` into non empty segments, rejecting `.`, `..` and any
+/// segment the host OS would read as more than one plain file name.
 fn safe_segments(file_id: &str, escape_reserved: bool) -> Result<Vec<String>> {
     file_id
         .split('/')
         .filter(|segment| !segment.is_empty())
         .map(|segment| match segment {
             "." | ".." => Err(Error::UnsafePath(file_id.to_owned())),
-            _ if escape_reserved => Ok(windows_safe(segment)),
-            _ => Ok(segment.to_owned()),
+            _ if escape_reserved => single_component(file_id, windows_safe(segment)),
+            _ => single_component(file_id, segment.to_owned()),
         })
         .collect()
+}
+
+/// Keeps `segment` only if it is one ordinary path component on this OS.
+///
+/// On Windows `\` separates directories and `C:` names a drive, so such a
+/// segment could escape the backup root when it is not escaped.
+fn single_component(file_id: &str, segment: String) -> Result<String> {
+    let mut components = Path::new(&segment).components();
+    let is_plain = matches!(
+        (components.next(), components.next()),
+        (Some(Component::Normal(name)), None) if name == segment.as_str()
+    );
+    if is_plain {
+        Ok(segment)
+    } else {
+        Err(Error::UnsafePath(file_id.to_owned()))
+    }
 }
 
 /// Makes `segment` a valid Windows file name that cannot alias another one.
@@ -221,5 +240,22 @@ mod tests {
     #[test]
     fn current_directory_segment_is_rejected() {
         assert!(local_target(Path::new("out"), "a/./b", "x", false).is_err());
+    }
+
+    #[test]
+    fn escaped_backslash_stays_a_file_name() {
+        assert_eq!(windows_file("a\\b.txt"), PathBuf::from("out/a%5cb.txt"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unescaped_backslash_is_rejected_on_windows() {
+        assert!(local_target(Path::new("out"), "\\", "x", false).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unescaped_drive_prefix_is_rejected_on_windows() {
+        assert!(local_target(Path::new("out"), "C:/x.txt", "x", false).is_err());
     }
 }
